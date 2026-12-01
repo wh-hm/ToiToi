@@ -103,6 +103,29 @@ export async function markNotificationAsRead(userId: string, notificationId?: nu
  * 通知を論理削除（非表示）にする
  */
 export async function deleteNotification(userId: string, notificationId: number) {
+  const target = await prisma.notification.findFirst({
+    where: {
+      id: notificationId,
+      user_id: userId,
+      delete_flag: 0,
+    },
+  });
+
+  if (!target) {
+    throw new Error("通知が見つかりません");
+  }
+
+  // QIN-042: 未処理（status === 0）の招待通知は削除不可
+  if (target.type === 1 && target.related_id) {
+    const invitation = await prisma.invitation.findUnique({
+      where: { id: target.related_id },
+      select: { status: true },
+    });
+    if (invitation && invitation.status === 0) {
+      throw new Error("未対応の招待通知は削除できません");
+    }
+  }
+
   return await prisma.notification.updateMany({
     where: {
       id: notificationId,

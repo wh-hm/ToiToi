@@ -15,6 +15,16 @@ export async function POST(
       return NextResponse.json({ error: 'パラメータが不足しています' }, { status: 400 });
     }
 
+    // 質問レコードから正しい space_id を取得
+    const question = await prisma.question.findFirst({
+      where: { id: parsedQuestionId, delete_flag: 0 },
+      select: { space_id: true },
+    });
+
+    if (!question) {
+      return NextResponse.json({ error: '質問が見つかりません' }, { status: 404 });
+    }
+
     const readStatus = await prisma.questionReadStatus.upsert({
       where: {
         question_id_user_id: {
@@ -23,9 +33,11 @@ export async function POST(
         },
       },
       update: {
+        space_id: question.space_id,
         last_read_question_chat_id: lastReadQuestionChatId,
       },
       create: {
+        space_id: question.space_id,
         question_id: parsedQuestionId,
         user_id: userId,
         last_read_question_chat_id: lastReadQuestionChatId,

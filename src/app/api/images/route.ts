@@ -6,7 +6,7 @@ import { deleteImages, getAuthorizedImageIds, getImages } from "@/services/Stora
 import { MESSAGES } from "@/constants/messages";
 import { getSpaceCheck } from "@/services/SpaceService";
 import { checkQuestionChat } from "@/services/QuestionChatService";
-import { getChatCheck } from "@/services/ChatService";
+import { getChatCheck,getChatExists } from "@/services/ChatService";
 import { prisma } from "@/lib/prisma";
 
 
@@ -88,27 +88,25 @@ export async function POST(request: Request) {
     if (type === "chat") {
       const [isSpaceAlive, isChatAlive] = await Promise.all([
           getSpaceCheck(auth.user_id, sId),
-          getChatCheck(auth.user_id, sId, cId)
+          getChatExists(sId, cId)
       ]);
 
-      if (!isSpaceAlive  || isSpaceAlive.delete_flag === 1) {
+      if (!isSpaceAlive || isSpaceAlive.delete_flag === 1) {
         return NextResponse.json({ message: MESSAGES.E1010("スペース") }, { status: 404 });
       }
       if (!isChatAlive) return NextResponse.json({ message: MESSAGES.E2006 }, { status: 409 });
-
 
     } else if (type === "question") {
       if (!qId) return NextResponse.json({ message: MESSAGES.E1008 }, { status: 400 });
       const [isSpaceAlive, isChatAlive] = await Promise.all([
           getSpaceCheck(auth.user_id, sId),
-          checkQuestionChat(cId, qId, auth.user_id)
+          checkQuestionChat(cId, qId)
       ]);
 
-      if (!isSpaceAlive  || isSpaceAlive.delete_flag === 1) {
+      if (!isSpaceAlive || isSpaceAlive.delete_flag === 1) {
         return NextResponse.json({ message: MESSAGES.E1010("スペース") }, { status: 404 });
       }
       if (!isChatAlive) return NextResponse.json({ message: MESSAGES.E2006 }, { status: 409 });
-
     }
 
 

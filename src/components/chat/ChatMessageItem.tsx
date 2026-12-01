@@ -102,7 +102,7 @@ export default function ChatMessageItem({
                 className="w-full text-left p-3 text-sm text-gray-700 hover:bg-gray-100 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed"
               >{message.favorite_flag === 1 ? "お気に入り解除" : "お気に入り登録"}</button>
             )}
-            {type === "question" && (
+            {type === "question" && !isMine &&(
               <button
                 disabled={isSubmitting}
                 onClick={() => { onOpenChange(false); onNiceFlag?.(message.id, message.niceFlag === 1 ? 0 : 1); }}

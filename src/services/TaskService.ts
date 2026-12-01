@@ -98,16 +98,23 @@ export async function updateStatusTask(taskId: number, spaceId: number, userId: 
       data: { status },
     });
 
-    // タスクが完了（status === 1）になったら、未送信のリマインドを論理削除
     if (status === 1) {
+      // タスク完了時は未送信リマインドを無効化
+      await tx.reminder.updateMany({
+        where: { task_id: taskId, user_id: userId, is_sent: 0, delete_flag: 0 },
+        data: { delete_flag: 1 },
+      });
+    } else if (status === 0) {
+      // EM-018: タスクを未完了に戻した場合、未来日時の未送信リマインドを再有効化
       await tx.reminder.updateMany({
         where: {
           task_id: taskId,
           user_id: userId,
           is_sent: 0,
-          delete_flag: 0,
+          delete_flag: 1,
+          remind_at: { gt: new Date() },
         },
-        data: { delete_flag: 1 },
+        data: { delete_flag: 0 },
       });
     }
 

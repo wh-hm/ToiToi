@@ -164,7 +164,7 @@ export async function updateReminders(
 export async function updateReminderStatus(
   userId: string,
   reminderId: number,
-  data: { status?: number; is_read?: number }
+  data: { status?: number; is_read?: number; is_sent?: number }
 ) {
   return await prisma.reminder.update({
     where: {
@@ -175,6 +175,7 @@ export async function updateReminderStatus(
     data: {
       ...(data.status !== undefined && { status: data.status }),
       ...(data.is_read !== undefined && { is_read: data.is_read }),
+      ...(data.is_sent !== undefined && { is_sent: data.is_sent }),
     },
   });
 }

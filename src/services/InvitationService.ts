@@ -79,13 +79,13 @@ export async function updateInvitationStatus(
 /**
  * 招待を承認し、対象ユーザーをスペースのグループ（groups）に追加する
  */
+// acceptInvitation の return 直前（トランザクション完了後）に追加
 export async function acceptInvitation(
   invitationId: number,
   inviteePublicUserId: string,
   tx?: Tx
 ): Promise<boolean> {
   const execute = async (db: Tx) => {
-    // ① 招待情報の検索
     const invitation = await db.invitation.findFirst({
       where: {
         id: invitationId,
@@ -95,46 +95,63 @@ export async function acceptInvitation(
       },
     });
 
-    if (!invitation) {
-      return false;
-    }
+    if (!invitation) return null;
 
     const spaceId = invitation.space_id;
 
-    // ② グループへの追加（既に有効な所属情報が存在する場合は重複登録しない）
     const existingGroup = await db.group.findFirst({
-      where: {
-        space_id: spaceId,
-        user_id: inviteePublicUserId,
-        delete_flag: 0,
-      },
+      where: { space_id: spaceId, user_id: inviteePublicUserId, delete_flag: 0 },
     });
 
     if (!existingGroup) {
       await db.group.create({
-        data: {
-          space_id: spaceId,
-          user_id: inviteePublicUserId,
-          delete_flag: 0,
-        },
+        data: { space_id: spaceId, user_id: inviteePublicUserId, delete_flag: 0 },
       });
     }
 
-    // ③ 招待ステータスを承認済み(1)に更新
     await db.invitation.update({
       where: { id: invitationId },
       data: { status: 1 },
     });
 
-    return true;
+    return { space_id: invitation.space_id, inviter_id: invitation.inviter_id };
   };
 
-  if (tx) {
-    return await execute(tx);
+  const invitationInfo = tx
+    ? await execute(tx)
+    : await prisma.$transaction(async (newTx) => await execute(newTx));
+
+  if (!invitationInfo) return false;
+
+  // NOT-037: 招待元への通知登録（失敗しても承認処理自体は成功扱い）
+  try {
+    const [invitee, space] = await Promise.all([
+      prisma.user.findUnique({ where: { id: inviteePublicUserId }, select: { username: true } }),
+      prisma.space.findUnique({ where: { id: invitationInfo.space_id }, select: { name: true, space_type: true } }),
+    ]);
+    await prisma.notification.create({
+      data: {
+        user_id: invitationInfo.inviter_id,
+        sender_id: inviteePublicUserId,
+        type: 2,
+        related_id: invitationId,
+        space_id: invitationInfo.space_id,
+        space_type: space?.space_type ?? 1,
+        content: `${invitee?.username || "ユーザー"}さんが「${space?.name || "スペース"}」への招待を承認しました`,
+        is_read: 0,
+        delete_flag: 0,
+      },
+    });
+  } catch (e) {
+    console.error("招待承認通知の登録に失敗しました:", e);
   }
-  return await prisma.$transaction(async (newTx) => await execute(newTx));
+
+  return true;
 }
 
+/**
+ * 招待を拒否状態（status = 2）に更新する
+ */
 /**
  * 招待を拒否状態（status = 2）に更新する
  */
@@ -154,7 +171,7 @@ export async function rejectInvitation(
     });
 
     if (!invitation) {
-      return false;
+      return null;
     }
 
     await db.invitation.update({
@@ -162,13 +179,46 @@ export async function rejectInvitation(
       data: { status: 2 },
     });
 
-    return true;
+    return { space_id: invitation.space_id, inviter_id: invitation.inviter_id };
   };
 
-  if (tx) {
-    return await execute(tx);
+  const invitationInfo = tx
+    ? await execute(tx)
+    : await prisma.$transaction(async (newTx) => await execute(newTx));
+
+  if (!invitationInfo) return false;
+
+  // NOT-038: 招待元への拒否通知登録（失敗しても拒否処理自体は成功扱い）
+  try {
+    const [invitee, space] = await Promise.all([
+      prisma.user.findUnique({
+        where: { id: inviteePublicUserId },
+        select: { username: true },
+      }),
+      prisma.space.findUnique({
+        where: { id: invitationInfo.space_id },
+        select: { name: true, space_type: true },
+      }),
+    ]);
+
+    await prisma.notification.create({
+      data: {
+        user_id: invitationInfo.inviter_id,
+        sender_id: inviteePublicUserId,
+        type: 2,
+        related_id: invitationId,
+        space_id: invitationInfo.space_id,
+        space_type: space?.space_type ?? 1,
+        content: `${invitee?.username || "ユーザー"}さんが「${space?.name || "スペース"}」への招待を拒否しました`,
+        is_read: 0,
+        delete_flag: 0,
+      },
+    });
+  } catch (e) {
+    console.error("招待拒否通知の登録に失敗しました:", e);
   }
-  return await prisma.$transaction(async (newTx) => await execute(newTx));
+
+  return true;
 }
 
 /**

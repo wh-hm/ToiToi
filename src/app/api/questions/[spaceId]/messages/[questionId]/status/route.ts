@@ -55,7 +55,10 @@ export async function PATCH(
         likeStatus: updatedStatus, 
         message: MESSAGES.S1002("いいね状態") 
     }, { status: 200 });
-  } catch (error) {
+  } catch (error: any) {
+    if (error?.message === "FORBIDDEN_SELF_LIKE") {
+      return NextResponse.json({ message: "自分のメッセージにはいいねできません" }, { status: 403 });
+    }
     return NextResponse.json({ message: MESSAGES.E2001("いいね更新") }, { status: 500 });
   }
 }

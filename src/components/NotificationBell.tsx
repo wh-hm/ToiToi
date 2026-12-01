@@ -5,6 +5,7 @@ import { Bell, Check, X, Megaphone, Trash2 } from "lucide-react";
 import { Popover, PopoverTrigger, PopoverContent, Badge, Button, Spinner } from "@nextui-org/react";
 import { fetchWithTimeout } from "@/lib/api";
 import { ToiToiNotification } from "@/components/Toast";
+import { useRouter } from "next/navigation";
 
 type Notification = {
   id: number;
@@ -35,6 +36,7 @@ export function NotificationBell() {
   const [loading, setLoading] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<"notice" | "remind">("notice");
+  const router = useRouter();
 
   // お知らせの未読数（未処理の招待 OR 未読の通常通知）
   const noticeCount = notifications.filter((n) => {
@@ -84,9 +86,7 @@ export function NotificationBell() {
   };
 
   // 招待の承諾・拒否
-  const handleInvitation = async (e: React.MouseEvent, invitationId: number, action: "accept" | "reject") => {
-    e.preventDefault();
-    e.stopPropagation();
+  const handleInvitation = async (invitationId: number, action: "accept" | "reject") => {
     try {
       const res = await fetchWithTimeout(`/api/invitations/${invitationId}`, {
         method: "PATCH",
@@ -161,13 +161,24 @@ export function NotificationBell() {
       const res = await fetchWithTimeout(`/api/reminder/${reminderId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: 1 }),
+        body: JSON.stringify({ is_sent: 2 }),
       });
       if (res.ok) {
         setReminders((prev) => prev.filter((r) => r.id !== reminderId));
       }
     } catch (error) {
       console.error("リマインド削除エラー", error);
+    }
+  };
+
+  const handleClickProcessedInvitation = (notif: Notification) => {
+    if (!notif.invitation || notif.invitation.status === 0) return;
+    if (notif.invitation.status === 1 && notif.space?.id) {
+      setIsOpen(false);
+      // スペース種別に応じた遷移先（space_type があれば分岐、なければダッシュボード/スペース）
+      router.push(`/dashboard`);
+    } else if (notif.invitation.status === 2) {
+      ToiToiNotification.error("この招待はすでに拒否されています");
     }
   };
 
@@ -232,7 +243,14 @@ export function NotificationBell() {
                     if (notif.type === 1 && notif.invitation) {
                       const isPending = notif.invitation.status === 0;
                       return (
-                        <div key={notif.id} className={`p-3 rounded-xl border ${isPending ? "bg-blue-50/50 border-blue-100" : "bg-gray-50 border-gray-100 opacity-70"}`}>
+                        <div
+                          key={notif.id}
+                          onClick={() => !isPending && handleClickProcessedInvitation(notif)}
+                          className={`p-3 rounded-xl border ${isPending
+                              ? "bg-blue-50/50 border-blue-100"
+                              : "bg-gray-50 border-gray-100 opacity-70 cursor-pointer hover:bg-gray-100"
+                            }`}
+                        >
                           <div className="flex justify-between items-start gap-2 mb-2">
                             <div className="text-sm text-gray-800 flex-1">
                               <span className="font-bold">{notif.invitation.inviter?.username || "不明なユーザー"}</span>さんから
@@ -250,8 +268,8 @@ export function NotificationBell() {
                           </div>
                           {isPending ? (
                             <div className="flex gap-2 mt-2">
-                              <Button size="sm" color="primary" variant="flat" type="button" startContent={<Check className="w-4 h-4" />} onClick={(e) => handleInvitation(e, notif.invitation!.id, "accept")} className="flex-1">参加</Button>
-                              <Button size="sm" color="danger" variant="light" type="button" startContent={<X className="w-4 h-4" />} onClick={(e) => handleInvitation(e, notif.invitation!.id, "reject")} className="flex-1">拒否</Button>
+                              <Button size="sm" color="primary" variant="flat" type="button" startContent={<Check className="w-4 h-4" />} onPress={() => handleInvitation(notif.invitation!.id, "accept")} className="flex-1">参加</Button>
+                              <Button size="sm" color="danger" variant="light" type="button" startContent={<X className="w-4 h-4" />} onPress={() => handleInvitation(notif.invitation!.id, "reject")} className="flex-1">拒否</Button>
                             </div>
                           ) : (
                             <div className="text-xs text-gray-500 text-right mt-1 font-medium">{notif.invitation.status === 1 ? "参加しました" : "辞退しました"}</div>
@@ -263,11 +281,10 @@ export function NotificationBell() {
                       <div
                         key={notif.id}
                         onClick={() => notif.is_read === 0 && handleReadNotification(notif.id)}
-                        className={`p-3 rounded-xl border cursor-pointer transition-colors flex justify-between items-start gap-2 ${
-                          notif.is_read === 0
+                        className={`p-3 rounded-xl border cursor-pointer transition-colors flex justify-between items-start gap-2 ${notif.is_read === 0
                             ? "bg-blue-50/50 border-blue-100"
                             : "bg-gray-50 border-gray-100 opacity-75"
-                        }`}
+                          }`}
                       >
                         <div className="text-sm text-gray-800 flex-1">{notif.content}</div>
                         <button
@@ -292,11 +309,10 @@ export function NotificationBell() {
                     <div
                       key={rem.id}
                       onClick={() => rem.is_read === 0 && handleReadReminder(rem.id)}
-                      className={`p-3 rounded-xl border cursor-pointer transition-colors flex justify-between items-start gap-2 ${
-                        rem.is_read === 0
+                      className={`p-3 rounded-xl border cursor-pointer transition-colors flex justify-between items-start gap-2 ${rem.is_read === 0
                           ? "bg-amber-50/60 border-amber-200"
                           : "bg-gray-50 border-gray-100 opacity-75"
-                      }`}
+                        }`}
                     >
                       <div className="flex-1">
                         <div className="text-sm text-gray-800 font-medium">{rem.content}</div>

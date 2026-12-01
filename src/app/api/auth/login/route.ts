@@ -24,7 +24,15 @@ export async function POST() {
             message: MESSAGES.USER001, 
         }, { status: 200 });
         
-    } catch (error) {
-        return NextResponse.json({ message: MESSAGES.E4003}, { status: 500 });
+    } catch (error: any) {
+        console.error("Login API Error:", error);
+        return NextResponse.json(
+            {
+                message: MESSAGES.E4003,
+                detail: error?.message, // 原因確認用（解決したら消す）
+                code: error?.code,      // Prismaエラーコード確認用
+            },
+            { status: 500 }
+        );
     }
 }
