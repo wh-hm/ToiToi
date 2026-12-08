@@ -175,6 +175,7 @@ export default function Dashboard() {
           isArchived: Number(s.isArchived ?? s.is_archived ?? 0),
           taskCount: Number(s.taskCount ?? s.task_count ?? 0),
           questionCount: Number(s.questionCount ?? s.question_count ?? 0),
+          isOwner: Number(s.isOwner ?? 1),
         }));
       };
       setSpaces({
@@ -236,17 +237,23 @@ export default function Dashboard() {
   const [modalConfig, setModalConfig] = useState<{
     isOpen: boolean;
     title: string;
+    description?: string;
+    confirmText?: string;
     onConfirm: () => void;
   }>({
     isOpen: false,
     title: "",
-    onConfirm: () => { },
+    description: "",
+    confirmText: "削除する",
+    onConfirm: () => {},
   });
 
   const openDeleteConfirm = (id: string, spaceType: string) => {
     setModalConfig({
       isOpen: true,
       title: "スペースを削除する？",
+      description: "削除すると、このスペースのデータは元に戻せなくなります。",
+      confirmText: "削除する",
       onConfirm: async () => {
         const toastId = "delete-space-toast";
         try {
@@ -261,6 +268,38 @@ export default function Dashboard() {
           ToiToiNotification.success("スペースを削除しました！", toastId);
           setSpaces((prev) => {
             const key = spaceType.toLowerCase() as "chat" | "task" | "question";
+            return {
+              ...prev,
+              [key]: prev[key].filter((s) => String(s.id) !== String(id)),
+            };
+          });
+        } catch (error) {
+          console.error(error);
+        }
+      },
+    });
+  };
+
+  const openLeaveConfirm = (id: string, spaceType: number) => {
+    setModalConfig({
+      isOpen: true,
+      title: "スペースから退会する？",
+      description: "退会すると、このスペースにアクセスできなくなります。",
+      confirmText: "退会する",
+      onConfirm: async () => {
+        const toastId = "leave-space-toast";
+        try {
+          const res = await fetchWithTimeout(`/api/spaces/${id}/leave`, {
+            method: "DELETE",
+          });
+          if (!res.ok) {
+            await handleApiResponse(res);
+            throw new Error();
+          }
+          ToiToiNotification.success("スペースから退会しました！", toastId);
+          window.dispatchEvent(new Event("refresh-header"));
+          setSpaces((prev) => {
+            const key = spaceType === 1 ? "chat" : spaceType === 2 ? "task" : "question";
             return {
               ...prev,
               [key]: prev[key].filter((s) => String(s.id) !== String(id)),
@@ -483,6 +522,8 @@ export default function Dashboard() {
         <DeleteConfirmModal
           isOpen={modalConfig.isOpen}
           title={modalConfig.title}
+          description={modalConfig.description}
+          confirmText={modalConfig.confirmText}
           onClose={() => setModalConfig((prev) => ({ ...prev, isOpen: false }))}
           onConfirm={modalConfig.onConfirm}
         />
@@ -498,6 +539,11 @@ export default function Dashboard() {
         }}
         spaceType={selectedType ?? 1}
         editingSpace={editingSpace}
+        onLeave={(space) => {
+          setIsModalOpen(false);
+          setEditingSpace(null);
+          openLeaveConfirm(space.id, space.spaceType);
+        }}
         onSave={async (name, selectedType, favoriteFlag, isArchived, inviteeId) => {
           const hasInvalidHtmlChars = /[<>"'$&]/.test(name);
           const hasScriptKeywords = /(javascript:|script|onload|onerror|alert\s*\(|confirm\s*\(|prompt\s*\()/i.test(name);

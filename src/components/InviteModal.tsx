@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { SpacesState } from "@/types/space";
+import { ToiToiNotification } from "@/components/Toast";
 
 interface InviteModalProps {
   isOpen: boolean;
@@ -54,7 +55,7 @@ export default function InviteModal({ isOpen, onClose, spaces }: InviteModalProp
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
 
-      alert(data.message || "招待を送信しました！");
+      ToiToiNotification.success(data.message || "招待を送信しました！");
       setInviteeInput("");
       setSelectedSpaceId("");
       onClose();

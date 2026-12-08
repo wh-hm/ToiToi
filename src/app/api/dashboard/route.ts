@@ -43,24 +43,34 @@ export async function GET() {
     });
 
     // 3. データの整形と統合
+    const attachOwnerFlag = <T extends { user_id?: string }>(list: T[]) =>
+      list.map((s) => ({
+        ...s,
+        isOwner: s.user_id ? (s.user_id === auth.user_id ? 1 : 0) : 1,
+      }));
+
     const result = {
       spaces: {
-        chat: spacesWithTaskCount.filter(s => s.space_type === 1),
-        task: spacesWithTaskCount
-          .filter(s => s.space_type === 2)
-          .map(s => ({
-            ...s, 
-            taskCount: s.taskCount 
-        })),
-        question: spacesWithQuestionCount
-          .filter(s => s.space_type === 3)
-          .map(s => ({
-            ...s, 
-            questionCount: s.questionCount 
-        })),
+        chat: attachOwnerFlag(spacesWithTaskCount.filter((s) => s.space_type === 1)),
+        task: attachOwnerFlag(
+          spacesWithTaskCount
+            .filter((s) => s.space_type === 2)
+            .map((s) => ({
+              ...s,
+              taskCount: s.taskCount,
+            }))
+        ),
+        question: attachOwnerFlag(
+          spacesWithQuestionCount
+            .filter((s) => s.space_type === 3)
+            .map((s) => ({
+              ...s,
+              questionCount: s.questionCount,
+            }))
+        ),
       },
-      goal: goal,             // 目標データ
-      loginManagement: login_management, // ログイン管理情報
+      goal: goal,
+      loginManagement: login_management,
     };
 
     return NextResponse.json({ 

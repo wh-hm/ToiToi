@@ -6,6 +6,7 @@ export type Space = {
   isArchived: number;
   taskCount?: number;
   questionCount?: number;
+  isOwner?: number; // 1: オーナー, 0: 参加メンバー
 };
 
 

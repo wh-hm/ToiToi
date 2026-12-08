@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand, DeleteObjectsCommand, ListObjectsV2Command} from "@aws-sdk/client-s3"; // 追加
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
@@ -68,30 +69,40 @@ export async function deleteImage(imageKey: string): Promise<boolean> {
   }
 }
 
-export async function deleteImages(imageIds: number[]): Promise<boolean> {
-  // 1. DBから対象の storage_key を取得
-  const images = await prisma.image.findMany({
-    where: { id: { in: imageIds } },
-    select: { id: true, storage_key: true }
+export async function deleteImages(
+  imageIds: number[],
+  tx?: Prisma.TransactionClient
+): Promise<boolean> {
+  if (!imageIds || imageIds.length === 0) return true;
+
+  const db = tx ?? prisma;
+
+  // 1. DBから未削除の対象 storage_key を取得
+  const images = await db.image.findMany({
+    where: { id: { in: imageIds }, delete_flag: 0 },
+    select: { id: true, storage_key: true },
   });
 
   if (images.length === 0) return true;
 
-  // 2. オブジェクトストレージから物理削除
-  await s3Client.send(new DeleteObjectsCommand({
-    Bucket: BUCKET_NAME,
-    Delete: { 
-      Objects: images.map(img => ({ Key: img.storage_key })) 
-    },
-  }));
-
-  // 3. DBからレコードを物理削除
-  await prisma.image.updateMany({
-    where: { id: { in: images.map(i => i.id) } },
-    data: {
-      delete_flag: 1
-    }
+  // 2. 先にDB側を論理削除（tx内なら後続のR2失敗時にロールバックされる）
+  await db.image.updateMany({
+    where: { id: { in: images.map((i) => i.id) } },
+    data: { delete_flag: 1 },
   });
+
+  // 3. オブジェクトストレージから物理削除（S3/R2の上限1000件ごとに分割）
+  for (let i = 0; i < images.length; i += 1000) {
+    const chunk = images.slice(i, i + 1000);
+    await s3Client.send(
+      new DeleteObjectsCommand({
+        Bucket: BUCKET_NAME,
+        Delete: {
+          Objects: chunk.map((img) => ({ Key: img.storage_key })),
+        },
+      })
+    );
+  }
 
   return true;
 }

@@ -32,7 +32,7 @@ export default function ChatPage({ params }: { params: Promise<{ questionId: str
   const isInitialLoad = useRef(true);
   const isLikingRef = useRef(false);
   const isSubmittingRef = useRef(false);
-  
+
   // 質問の解決状態を管理する（0:未解決, 1:解決済み）
   const [isResolved, setIsResolved] = useState(0);
   const [isError, setIsError] = useState(false);
@@ -64,7 +64,7 @@ export default function ChatPage({ params }: { params: Promise<{ questionId: str
 
   const scrollToBottom = (force: boolean = false) => {
     setTimeout(() => {
-      if (!scrollRef.current) return;
+      if (!scrollRef.current || editingId !== null) return;
       const { scrollTop, scrollHeight, clientHeight } = scrollRef.current;
       const isNearBottom = (scrollHeight - scrollTop - clientHeight < 200);
       if (isNearBottom || force) {
@@ -81,18 +81,11 @@ export default function ChatPage({ params }: { params: Promise<{ questionId: str
   }, [status, router]);
 
   useEffect(() => {
-    if (Array.isArray(messages) && messages.length > 0 && scrollRef.current && isInitialLoad.current) {
+    if (!isLoading && Array.isArray(messages) && messages.length > 0 && scrollRef.current && isInitialLoad.current) {
       scrollRef.current.scrollTo({ 
         top: scrollRef.current.scrollHeight, 
         behavior: 'instant' 
       });
-      isInitialLoad.current = false;
-    }
-  }, [messages]);
-
-  useEffect(() => {
-    if (!isLoading && messages.length > 0 && isInitialLoad.current) {
-      scrollToBottom(true);
       isInitialLoad.current = false;
     }
   }, [messages, isLoading]);
@@ -109,52 +102,63 @@ export default function ChatPage({ params }: { params: Promise<{ questionId: str
 
     return () => clearInterval(intervalId);
   }, [questionId]);
- 
-const fetchMessages = async (isPolling = false) => {
-  if (!isPolling) {
+
+  const fetchMessages = async (isPolling = false) => {
+    if (!isPolling) {
       setIsLoading(true);
     }
-  try {
-    const { questionId, spaceId } = await params;
-    const res = await fetchWithTimeout(`/api/questions/${spaceId}/messages?questionId=${questionId}`);
-    if (!res.ok) {
-      await handleApiResponse(res);
-      throw new Error();
-    }
-    const data = await res.json();
+    try {
+      const { questionId, spaceId } = await params;
+      const res = await fetchWithTimeout(`/api/questions/${spaceId}/messages?questionId=${questionId}`);
+      if (!res.ok) {
+        await handleApiResponse(res);
+        throw new Error();
+      }
+      const data = await res.json();
 
-    // 💡 APIから届く nice_flag を niceFlag に変換して state に保存
-    const formattedChats = (data.chats || []).map((chat: any) => ({
-      ...chat,
-      niceFlag: chat.nice_flag,
-    }));
+      // 💡 APIから届く nice_flag を niceFlag に変換して state に保存
+      const formattedChats = (data.chats || []).map((chat: any) => ({
+        ...chat,
+        niceFlag: chat.nice_flag,
+      }));
 
-    setMessages(formattedChats);
-    setQuestion(data.question);
+      setMessages((prev) => {
+        const isSame =
+          prev.length === formattedChats.length &&
+          prev.every(
+            (m, i) =>
+              m.id === formattedChats[i].id &&
+              m.message === formattedChats[i].message &&
+              m.niceFlag === formattedChats[i].niceFlag &&
+              !m.isPending
+          );
+        return isSame ? prev : formattedChats;
+      });
+      setQuestion(data.question);
 
-    if (formattedChats.length > 0 && currentUserId) {
-  const maxChatId = Math.max(...formattedChats.map((c: any) => c.id));
+      if (formattedChats.length > 0 && currentUserId) {
+        const maxChatId = Math.max(...formattedChats.map((c: any) => c.id));
 
-  fetch(`/api/questions/${spaceId}/messages/${questionId}/read`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      userId: currentUserId, 
-      lastReadQuestionChatId: maxChatId,
-    }),
-  }).catch((err) => console.error("既読送信エラー:", err));
-}
+        fetch(`/api/questions/${spaceId}/messages/${questionId}/read`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            userId: currentUserId,
+            lastReadQuestionChatId: maxChatId,
+          }),
+        }).catch((err) => console.error("既読送信エラー:", err));
+      }
 
-  } catch (error) {
-    console.error("メッセージ取得エラー:", error);
-    setIsError(true);
-    setIsSubmitting(true);
-  } finally {
-    if (!isPolling) {
+    } catch (error) {
+      console.error("メッセージ取得エラー:", error);
+      setIsError(true);
+      setIsSubmitting(true);
+    } finally {
+      if (!isPolling) {
         setIsLoading(false);
-    }    
-  }
-};
+      }
+    }
+  };
 
   const handleFileSelect = (input: File | File[]) => {
     const newFiles = Array.isArray(input) ? input : [input];
@@ -195,7 +199,7 @@ const fetchMessages = async (isPolling = false) => {
         pendingMessages.push({ id: Date.now(), message: inputText, isPending: true, created_at: now, user_id: currentUserId } as ChatMessage);
       }
     }
-    
+
     setMessages((prev) => [...prev, ...pendingMessages]);
     scrollToBottom(false);
 
@@ -207,7 +211,7 @@ const fetchMessages = async (isPolling = false) => {
 
     const formData = new FormData();
     formData.append("questionId", String(questionId));
-    
+
     if (stampId) {
       formData.append("stamp", stampId);
     } else {
@@ -233,11 +237,11 @@ const fetchMessages = async (isPolling = false) => {
             if (msg.isPending) {
               const match = confirmedData.shift();
               if (!match) return msg;
-              return { 
-                ...msg, 
-                ...match, 
+              return {
+                ...msg,
+                ...match,
                 isPending: false,
-                image: match.image || null 
+                image: match.image || null
               };
             }
             return msg;
@@ -257,126 +261,126 @@ const fetchMessages = async (isPolling = false) => {
     }
   };
 
-const handleUpdate = async (chatId: number) => {
-  if (isSubmittingRef.current || isSubmitting || !editValue.trim()) return;
+  const handleUpdate = async (chatId: number) => {
+    if (isSubmittingRef.current || isSubmitting || !editValue.trim()) return;
 
-  isSubmittingRef.current = true;
-  setIsSubmitting(true);
+    isSubmittingRef.current = true;
+    setIsSubmitting(true);
 
-  const previousMessages = [...messages];
+    const previousMessages = [...messages];
 
-  setMessages((prev) => 
-    prev.map((msg) => 
-      msg.id === chatId ? { ...msg, message: editValue } : msg
-    )
-  );
+    setMessages((prev) =>
+      prev.map((msg) =>
+        msg.id === chatId ? { ...msg, message: editValue } : msg
+      )
+    );
 
-  try {
-    const res = await fetchWithTimeout(`/api/questions/${spaceId}/messages/${questionId}?chatId=${chatId}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ message: editValue }),
-    });
+    try {
+      const res = await fetchWithTimeout(`/api/questions/${spaceId}/messages/${questionId}?chatId=${chatId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: editValue }),
+      });
 
-    if (!res.ok) {
-      await handleApiResponse(res);
-      throw new Error();
+      if (!res.ok) {
+        await handleApiResponse(res);
+        throw new Error();
+      }
+      const data = await res.json();
+
+      setMessages((prev) => prev.map(m => m.id === chatId ? data.updatedChat : m));
+
+      setEditingId(null);
+      setEditValue("");
+
+    } catch (e: any) {
+      setMessages(previousMessages);
+    } finally {
+      setIsSubmitting(false);
+      isSubmittingRef.current = false;
     }
-    const data = await res.json();
-    
-    setMessages((prev) => prev.map(m => m.id === chatId ? data.updatedChat : m));
-    
-    setEditingId(null);
-    setEditValue("");
-
-  } catch (e: any) {
-    setMessages(previousMessages);
-  } finally {
-    setIsSubmitting(false);
-    isSubmittingRef.current = false;
-  }
-};
+  };
 
   const handleNiceFlag = async (chatId: number) => {
-  // ① 連打防止：すでに処理中ならここで弾く（即時ロック）
-  if (isLikingRef.current) return;
+    // ① 連打防止：すでに処理中ならここで弾く（即時ロック）
+    if (isLikingRef.current) return;
 
-  // ② 処理開始：瞬時にカギをかける
-  isLikingRef.current = true;
+    // ② 処理開始：瞬時にカギをかける
+    isLikingRef.current = true;
 
-  const previousMessages = [...messages];
+    const previousMessages = [...messages];
 
-  // オプティミスティックUI：先に画面の見た目（星マーク）を切り替える
-  setMessages((prev) => 
-    prev.map((msg) => 
-      msg.id === chatId 
-        ? { ...msg, niceFlag: msg.niceFlag === 1 ? 0 : 1 } 
-        : msg
-    )
-  );
+    // オプティミスティックUI：先に画面の見た目（星マーク）を切り替える
+    setMessages((prev) =>
+      prev.map((msg) =>
+        msg.id === chatId
+          ? { ...msg, niceFlag: msg.niceFlag === 1 ? 0 : 1 }
+          : msg
+      )
+    );
 
-  try {
-    const res = await fetchWithTimeout(`/api/questions/${spaceId}/messages/${questionId}/status?chatId=${chatId}`, { 
-      method: "PATCH" 
-    });
-    
-    if (!res.ok) {
-      await handleApiResponse(res);
-      throw new Error("NiceFlag update failed");
+    try {
+      const res = await fetchWithTimeout(`/api/questions/${spaceId}/messages/${questionId}/status?chatId=${chatId}`, {
+        method: "PATCH"
+      });
+
+      if (!res.ok) {
+        await handleApiResponse(res);
+        throw new Error("NiceFlag update failed");
+      }
+    } catch (e: any) {
+      // 通信エラー(500)や削除済み(404)の場合は、見た目を元に戻す（ロールバック）
+      console.error("いいね更新エラー:", e);
+      setMessages(previousMessages);
+    } finally {
+      // ③ 処理完了：成功しても失敗してもカギを開ける
+      isLikingRef.current = false;
     }
-  } catch (e: any) {
-    // 通信エラー(500)や削除済み(404)の場合は、見た目を元に戻す（ロールバック）
-    console.error("いいね更新エラー:", e);
-    setMessages(previousMessages);
-  } finally {
-    // ③ 処理完了：成功しても失敗してもカギを開ける
-    isLikingRef.current = false;
-  }
-};
+  };
 
   const handleDeleteClick = async (chatId: number) => {
-  // ① 連打防止：処理中なら弾く（即時ロック判定）
-  if (isSubmittingRef.current || isSubmitting) return;
+    // ① 連打防止：処理中なら弾く（即時ロック判定）
+    if (isSubmittingRef.current || isSubmitting) return;
 
-  // ② 処理開始：瞬時にカギをかける
-  isSubmittingRef.current = true;
-  setIsSubmitting(true);
+    // ② 処理開始：瞬時にカギをかける
+    isSubmittingRef.current = true;
+    setIsSubmitting(true);
 
-  // オプティミスティックUI：先に画面から消す
-  const previousMessages = [...messages];
-  setMessages((prev) => prev.filter((msg) => msg.id !== chatId));
+    // オプティミスティックUI：先に画面から消す
+    const previousMessages = [...messages];
+    setMessages((prev) => prev.filter((msg) => msg.id !== chatId));
 
-  try {
-    const res = await fetchWithTimeout(`/api/questions/${spaceId}/messages/${questionId}?chatId=${chatId}`, {
-      method: "DELETE",
-      headers: { "Content-Type": "application/json" },
-    });
+    try {
+      const res = await fetchWithTimeout(`/api/questions/${spaceId}/messages/${questionId}?chatId=${chatId}`, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+      });
 
-    if (!res.ok) {
-      await handleApiResponse(res);
-      throw new Error("Delete failed");
+      if (!res.ok) {
+        await handleApiResponse(res);
+        throw new Error("Delete failed");
+      }
+    } catch (e: any) {
+      // 失敗時は見た目を元に戻す
+      console.error("削除エラー:", e);
+      setMessages(previousMessages);
+    } finally {
+      // ③ 処理完了：カギを開けて、また押せるようにする
+      setIsSubmitting(false);
+      isSubmittingRef.current = false;
     }
-  } catch (e: any) {
-    // 失敗時は見た目を元に戻す
-    console.error("削除エラー:", e);
-    setMessages(previousMessages);
-  } finally {
-    // ③ 処理完了：カギを開けて、また押せるようにする
-    setIsSubmitting(false);
-    isSubmittingRef.current = false;
-  }
-};
+  };
 
   const handleDownload = async (imageUrl: string, chatId: string) => {
     const res = await fetchWithTimeout("/api/images", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ 
+      body: JSON.stringify({
         storageKey: imageUrl,
         spaceId: spaceId,
         type: "question",
         questionId: questionId,
-        chatId: chatId 
+        chatId: chatId
       })
     });
 
@@ -392,7 +396,7 @@ const handleUpdate = async (chatId: number) => {
     const url = window.URL.createObjectURL(blob);
     const disposition = res.headers.get('Content-Disposition');
     const fileName = disposition?.split('filename=')[1]?.replace(/['"]/g, '') || 'download.png';
-    
+
     const a = document.createElement("a");
     a.href = url;
     a.download = decodeURIComponent(fileName);
@@ -407,9 +411,9 @@ const handleUpdate = async (chatId: number) => {
     const newStatus = isSelected ? 1 : 0;
 
     setIsResolved(newStatus);
-    if(newStatus === 0){
+    if (newStatus === 0) {
       ToiToiNotification.info("質問ステータスを「未解決」に変更しました。", "status-toggle-toast");
-    }else{
+    } else {
       // ★ ここでお祝い演出を呼び出し！
       triggerCelebration("質問解決おめでとう！");
     }
@@ -418,9 +422,9 @@ const handleUpdate = async (chatId: number) => {
       const res = await fetchWithTimeout(`/api/questions/${spaceId}/status`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ 
+        body: JSON.stringify({
           isResolved: newStatus,
-          questionId: questionId 
+          questionId: questionId
         }),
       });
 
@@ -429,19 +433,19 @@ const handleUpdate = async (chatId: number) => {
         throw new Error();
       }
     } catch (e: any) {
-      setIsResolved(previousStatus); 
+      setIsResolved(previousStatus);
     }
   };
- 
+
 
   return (
     <div className="flex flex-col h-[calc(100vh-64px)] w-full overflow-hidden bg-gray-50 relative">
 
       {/* ★ お祝い演出コンポーネントを配置 */}
-      <Celebration 
-        show={isCelebrationShow} 
-        opacity={celebrationOpacity} 
-        message={celebrationMessage} 
+      <Celebration
+        show={isCelebrationShow}
+        opacity={celebrationOpacity}
+        message={celebrationMessage}
       />
 
       {/* 1. 質問エリア */}
@@ -450,12 +454,11 @@ const handleUpdate = async (chatId: number) => {
           <details className="group relative w-full">
             <summary className="list-none flex items-center justify-between p-3 cursor-pointer hover:bg-gray-50/80 transition-all">
               <div className="flex items-center gap-3 pl-0 lg:ml-32 min-w-0">
-                <div 
-                  className={`shrink-0 flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-bold border transition-all cursor-default ${
-                    isResolved === 1 
-                      ? "bg-emerald-50 text-emerald-600 border-emerald-200" 
+                <div
+                  className={`shrink-0 flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-bold border transition-all cursor-default ${isResolved === 1
+                      ? "bg-emerald-50 text-emerald-600 border-emerald-200"
                       : "bg-gray-100 text-gray-500 border-gray-200"
-                  }`}
+                    }`}
                 >
                   <CheckCircle2 size={12} />
                   {isResolved === 1 ? "解決済み" : "未解決"}
@@ -466,7 +469,7 @@ const handleUpdate = async (chatId: number) => {
               <div className="flex items-center gap-4 mr-2 lg:mr-32">
                 <div className="flex items-center gap-2">
                   <span className="text-[12px] font-bold text-gray-600">解決</span>
-                  <Switch 
+                  <Switch
                     isSelected={isResolved === 1}
                     onValueChange={handleToggleResolved}
                     size="sm"
@@ -486,7 +489,7 @@ const handleUpdate = async (chatId: number) => {
         </div>
       )}
       <div className="flex-1 overflow-y-auto relative w-full p-4">
-        <ChatList 
+        <ChatList
           chats={messages}
           spaceId={numericspaceId}
           currentUserId={currentUserId}
@@ -505,11 +508,11 @@ const handleUpdate = async (chatId: number) => {
       </div>
 
       <div className="flex-shrink-0 w-full">
-        <ChatInput 
+        <ChatInput
           value={editingId ? editValue : inputText}
-          onChange={editingId ? setEditValue : setInputText} 
+          onChange={editingId ? setEditValue : setInputText}
           onSend={() => editingId ? handleUpdate(editingId) : handleSend()}
-          onSendStamp={(s) => handleSend(s)} 
+          onSendStamp={(s) => handleSend(s)}
           onUploadImage={handleFileSelect}
           onRemoveFile={handleRemoveFile}
           selectedFiles={selectedFiles}

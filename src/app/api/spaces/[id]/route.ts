@@ -26,8 +26,13 @@ export async function PATCH(
             return NextResponse.json({ message: MESSAGES.E1003("スペース名", "記号") }, { status: 400 });
         }
         const isSpaceAlive = await getSpaceCheck(auth.user_id, Number(id));
-        if (!isSpaceAlive  || isSpaceAlive.delete_flag === 1) {
+        if (!isSpaceAlive || isSpaceAlive.delete_flag === 1) {
             return NextResponse.json({ message: MESSAGES.E1010("スペース") }, { status: 409 });
+        }
+
+        // オーナー以外は削除不可
+        if (isSpaceAlive.user_id !== auth.user_id) {
+            return NextResponse.json({ message: MESSAGES.E4003 }, { status: 403 });
         }
         
         const updatedSpace = await updateSpace(Number(id), name, auth.user_id, favoriteFlag, isArchived);

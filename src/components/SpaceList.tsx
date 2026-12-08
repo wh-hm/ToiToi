@@ -9,6 +9,7 @@ type Space = {
   favoriteFlag: number;
   isArchived: number;
   pendingCount?: string;
+  isOwner?: number;
 };
 
 type SpaceListProps = {
@@ -90,45 +91,45 @@ export default function SpaceList(props: SpaceListProps) {
         <ul style={{ marginTop: "10px", paddingLeft: "0", listStyle: "none" }}>
           {localItems && localItems.length > 0 ? (
             localItems.map((s: Space) => (
-            <li
-              key={s.id}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                padding: "8px 0",
-                borderBottom: "1px solid #eee",
-                
-                // 【追加】アーカイブ済みの時に薄くする
-                opacity: s.isArchived === 1 ? 0.5 : 1,
-                // 【追加】アーカイブ済みの時に背景を少しグレーにする
-                backgroundColor: s.isArchived === 1 ? "#fafafa" : "transparent",
-                
-                transition: "all 0.2s ease"
-              }}
-            >
-              {/* ★用コンテナ：ここで幅を固定する（これで位置が揃う） */}
-              <div style={{ width: "36px", flexShrink: 0, textAlign: "center" }}>
-                {s.favoriteFlag === 1 && <span style={{ color: "#eab308" }}>★</span>}
-              </div>
+              <li
+                key={s.id}
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  padding: "8px 0",
+                  borderBottom: "1px solid #eee",
+
+                  // 【追加】アーカイブ済みの時に薄くする
+                  opacity: s.isArchived === 1 ? 0.5 : 1,
+                  // 【追加】アーカイブ済みの時に背景を少しグレーにする
+                  backgroundColor: s.isArchived === 1 ? "#fafafa" : "transparent",
+
+                  transition: "all 0.2s ease"
+                }}
+              >
+                {/* ★用コンテナ：ここで幅を固定する（これで位置が揃う） */}
+                <div style={{ width: "36px", flexShrink: 0, textAlign: "center" }}>
+                  {s.favoriteFlag === 1 && <span style={{ color: "#eab308" }}>★</span>}
+                </div>
 
                 {/* 左側のメインエリア：ここを flex-1 にして、タイトルを省略可能にする */}
-                <div style={{ 
-                  display: "flex", 
-                  alignItems: "center", 
-                  flex: 1, 
+                <div style={{
+                  display: "flex",
+                  alignItems: "center",
+                  flex: 1,
                   minWidth: 0, // これが重要！truncateを効かせるため
-                  gap: "8px" 
+                  gap: "8px"
                 }}>
 
                   {s.isArchived === 1 && (
-                      <Package size={18} />
-                    )}     
-                  <a 
-                    href={getLinkPath(s.spaceType, s.id)} 
+                    <Package size={18} />
+                  )}
+                  <a
+                    href={getLinkPath(s.spaceType, s.id)}
                     title={s.name}
-                    style={{ 
-                      textDecoration: "none", 
-                      color: "#333", 
+                    style={{
+                      textDecoration: "none",
+                      color: "#333",
                       fontWeight: "500",
                       whiteSpace: "nowrap",
                       overflow: "hidden",
@@ -140,22 +141,28 @@ export default function SpaceList(props: SpaceListProps) {
                   </a>
                   {s.pendingCount && (
                     <div style={{ display: "flex", gap: "4px", flexShrink: 0 }}>
-                      <span style={{ 
-                        fontSize: "13px", 
+                      <span style={{
+                        fontSize: "13px",
                         padding: "3px 8px",
-                        background: "#f1f5f9", 
-                        color: "#475569", 
-                        borderRadius: "999px" 
+                        background: "#f1f5f9",
+                        color: "#475569",
+                        borderRadius: "999px"
                       }}>
-                      {s.pendingCount}
+                        {s.pendingCount}
                       </span>
                     </div>
-                    )} 
+                  )}
                 </div>
                 {/* 右側のボタンエリア：ここも縮まないようにする */}
                 <div style={{ display: "flex", gap: "8px", flexShrink: 0 }}>
-                  <button onClick={() => onEdit(s)} className="text-sm text-slate-600 hover:text-blue-600 px-2">編集</button>
-                  <button onClick={() => onDelete(s.id, s.spaceType)} className="text-sm text-red-600 hover:text-red-800 px-2">削除</button>
+                  <button onClick={() => onEdit(s)} className="text-sm text-slate-600 hover:text-blue-600 px-2">
+                    編集
+                  </button>
+                  {s.isOwner !== 0 && (
+                    <button onClick={() => onDelete(s.id, s.spaceType)} className="text-sm text-red-600 hover:text-red-800 px-2">
+                      削除
+                    </button>
+                  )}
                 </div>
               </li>
             ))

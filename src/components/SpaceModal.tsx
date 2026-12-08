@@ -12,20 +12,22 @@ type SpaceModalProps = {
     spaceType: number;
     favoriteFlag: number;
     isArchived: number;
+    isOwner?: number;
   } | null;
-  // 👇 変更点: 5つ目の引数として `inviteeId?`（任意）を追加しました
   onSave: (name: string, selectedType: number, favoriteFlag: number, isArchived: number, inviteeId?: string) => Promise<void>;
+  onLeave?: (space: { id: string; name: string; spaceType: number }) => void;
 };
 
-export default function SpaceModal({ isOpen, onClose, spaceType, editingSpace, onSave }: SpaceModalProps) {
+export default function SpaceModal({ isOpen, onClose, spaceType, editingSpace, onSave, onLeave }: SpaceModalProps) {
   const [name, setName] = useState("");
   const [selectedType, setSelectedType] = useState(spaceType);
   const [favoriteFlag, setFavoriteFlag] = useState(0);
   const [isArchived, setIsArchived] = useState(0);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  
+
   // 👇 変更点: 招待ID用のStateを追加
   const [inviteeId, setInviteeId] = useState("");
+  const memberOnlyFlag = editingSpace?.id && spaceType !== 99 && editingSpace.isOwner === 0 ? 1 : 0;
 
   useEffect(() => {
     if (isOpen) {
@@ -51,16 +53,16 @@ export default function SpaceModal({ isOpen, onClose, spaceType, editingSpace, o
 
   return (
     <div
-    onClick={onClose}
-    style={{
-      display: isOpen ? "flex" : "none",
-      position: "fixed",
-      top: 0, left: 0, width: "100%", height: "100%",
-      backgroundColor: "rgba(15, 23, 42, 0.3)",
-      backdropFilter: "blur(6px)",
-      justifyContent: "center", alignItems: "center",
-      zIndex: 1000
-    }}>
+      onClick={onClose}
+      style={{
+        display: isOpen ? "flex" : "none",
+        position: "fixed",
+        top: 0, left: 0, width: "100%", height: "100%",
+        backgroundColor: "rgba(15, 23, 42, 0.3)",
+        backdropFilter: "blur(6px)",
+        justifyContent: "center", alignItems: "center",
+        zIndex: 1000
+      }}>
       <div
         onClick={(e) => e.stopPropagation()}
         style={{
@@ -95,22 +97,23 @@ export default function SpaceModal({ isOpen, onClose, spaceType, editingSpace, o
             type="text"
             value={name}
             onChange={(e) => setName(e.target.value)}
+            disabled={memberOnlyFlag === 1}
             placeholder="名前を入力"
             style={{
               width: "100%",
               boxSizing: "border-box",
-              padding: "12px 44px 12px 14px",
+              padding: memberOnlyFlag === 1 ? "12px 14px" : "12px 44px 12px 14px",
               borderRadius: "8px",
               border: "1px solid #cbd5e1",
               fontSize: "15px",
-              color: "#334155",
+              color: memberOnlyFlag === 1 ? "#64748b" : "#334155",
               outline: "none",
-              background: "#f8fafc",
+              background: memberOnlyFlag === 1 ? "#f1f5f9" : "#f8fafc",
               transition: "border-color 0.2s",
             }}
           />
 
-          {spaceType !== 99 && (
+          {spaceType !== 99 && memberOnlyFlag === 0 && (
             <button
               type="button"
               onClick={() => setFavoriteFlag(favoriteFlag === 0 ? 1 : 0)}
@@ -170,7 +173,8 @@ export default function SpaceModal({ isOpen, onClose, spaceType, editingSpace, o
           paddingTop: "16px",
           gap: "8px"
         }}>
-          {spaceType !== 99 && (
+          {/* オーナー時：アーカイブボタン */}
+          {spaceType !== 99 && memberOnlyFlag === 0 && (
             <button
               type="button"
               onClick={() => setIsArchived(isArchived === 0 ? 1 : 0)}
@@ -192,28 +196,60 @@ export default function SpaceModal({ isOpen, onClose, spaceType, editingSpace, o
             </button>
           )}
 
-          <button
-            type="button"
-            onClick={handleSave}
-            disabled={isSubmitting}
-            style={{
-            padding: "0 18px",
-            height: "38px",
-            background: isSubmitting ? "#9ca3af" : "#2563eb",
-            color: "white",
-            border: "none",
-            borderRadius: "6px",
-            cursor: isSubmitting ? "not-allowed" : "pointer",
-            opacity: isSubmitting ? 0.7 : 1, 
-            fontWeight: "600",
-            fontSize: "14px",
-            boxShadow: "0 1px 2px rgba(37, 99, 235, 0.2)"
-          }}
-          >
-            {isSubmitting ? "保存中..." : "保存する"}
-          </button>
+          {/* 参加メンバー時：退会ボタン */}
+          {memberOnlyFlag === 1 && editingSpace && onLeave && (
+            <button
+              type="button"
+              onClick={() =>
+                onLeave({
+                  id: editingSpace.id,
+                  name: editingSpace.name,
+                  spaceType: editingSpace.spaceType,
+                })
+              }
+              style={{
+                marginRight: "auto",
+                padding: "0 18px",
+                height: "38px",
+                borderRadius: "6px",
+                cursor: "pointer",
+                fontWeight: "bold",
+                fontSize: "13px",
+                transition: "all 0.2s ease",
+                background: "#fef2f2",
+                color: "#dc2626",
+                border: "1px solid #fecaca",
+              }}
+            >
+              スペースを退会
+            </button>
+          )}
 
-          {/* キャンセル */}
+          {/* 保存する（オーナーまたは新規作成時のみ表示） */}
+          {memberOnlyFlag === 0 && (
+            <button
+              type="button"
+              onClick={handleSave}
+              disabled={isSubmitting}
+              style={{
+                padding: "0 18px",
+                height: "38px",
+                background: isSubmitting ? "#9ca3af" : "#2563eb",
+                color: "white",
+                border: "none",
+                borderRadius: "6px",
+                cursor: isSubmitting ? "not-allowed" : "pointer",
+                opacity: isSubmitting ? 0.7 : 1,
+                fontWeight: "600",
+                fontSize: "14px",
+                boxShadow: "0 1px 2px rgba(37, 99, 235, 0.2)"
+              }}
+            >
+              {isSubmitting ? "保存中..." : "保存する"}
+            </button>
+          )}
+
+          {/* キャンセル / 閉じる */}
           <button
             type="button"
             onClick={onClose}
@@ -229,10 +265,9 @@ export default function SpaceModal({ isOpen, onClose, spaceType, editingSpace, o
               fontSize: "14px"
             }}
           >
-            キャンセル
+            {memberOnlyFlag === 1 ? "閉じる" : "キャンセル"}
           </button>
         </div>
-
       </div>
     </div>
   );

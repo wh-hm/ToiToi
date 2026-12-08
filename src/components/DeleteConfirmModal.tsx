@@ -6,6 +6,7 @@ interface DeleteConfirmModalProps {
   onConfirm: () => void;
   title?: string;
   description?: string;
+  confirmText?: string;
 }
 
 export const DeleteConfirmModal = ({
@@ -14,6 +15,7 @@ export const DeleteConfirmModal = ({
   onConfirm,
   title = "本当に削除する？",
   description = "削除すると、このメッセージは元に戻せなくなっちゃいます。",
+  confirmText = "削除する",
 }: DeleteConfirmModalProps) => {
   if (!isOpen) return null;
 
@@ -66,7 +68,7 @@ export const DeleteConfirmModal = ({
             }}
             className="flex-1 py-2.5 px-4 bg-red-500 hover:bg-red-600 text-white text-[14px] font-bold rounded-xl shadow-md shadow-red-500/20 transition-all active:scale-98"
           >
-            削除する
+            {confirmText}
           </button>
         </div>
 
