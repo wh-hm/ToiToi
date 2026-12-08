@@ -445,6 +445,7 @@ export default function Dashboard() {
               onToggleArchive={(checked) => setShowArchivedType1(checked ? 1 : 0)}
               onEdit={handleEdit}
               onDelete={(id) => openDeleteConfirm(id, "CHAT")}
+              onLeave={openLeaveConfirm}
             />
             <SpaceList
               title="タスク"
@@ -453,6 +454,7 @@ export default function Dashboard() {
               onToggleArchive={(checked) => setShowArchivedType2(checked ? 1 : 0)}
               onEdit={handleEdit}
               onDelete={(id) => openDeleteConfirm(id, "TASK")}
+              onLeave={openLeaveConfirm}
             />
             <SpaceList
               title="質問"
@@ -461,6 +463,7 @@ export default function Dashboard() {
               onToggleArchive={(checked) => setShowArchivedType3(checked ? 1 : 0)}
               onEdit={handleEdit}
               onDelete={(id) => openDeleteConfirm(id, "QUESTION")}
+              onLeave={openLeaveConfirm}
             />
             {/* 新規作成ボタンメニュー */}
             <div ref={menuRef} style={{ display: "flex", justifyContent: "flex-end", marginTop: "30px", position: "relative" }}>

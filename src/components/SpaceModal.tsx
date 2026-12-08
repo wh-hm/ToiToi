@@ -79,15 +79,17 @@ export default function SpaceModal({ isOpen, onClose, spaceType, editingSpace, o
           <h3 style={{ margin: 0, fontSize: "19px", fontWeight: "700", color: "#0f172a", letterSpacing: "-0.025em" }}>
             {spaceType === 99
               ? "目標の管理"
-              : editingSpace?.id
-                ? "スペースの編集"
-                : spaceType === 1
-                  ? "チャットスペース作成"
-                  : spaceType === 2
-                    ? "タスクスペース作成"
-                    : spaceType === 3
-                      ? "質問スペース作成"
-                      : "新規スペース作成"}
+              : memberOnlyFlag === 1
+                ? "スペースの詳細"
+                : editingSpace?.id
+                  ? "スペースの編集"
+                  : spaceType === 1
+                    ? "チャットスペース作成"
+                    : spaceType === 2
+                      ? "タスクスペース作成"
+                      : spaceType === 3
+                        ? "質問スペース作成"
+                        : "新規スペース作成"}
           </h3>
         </div>
 

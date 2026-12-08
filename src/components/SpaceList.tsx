@@ -19,10 +19,11 @@ type SpaceListProps = {
   onToggleArchive: (checked: boolean) => void;
   onEdit: (space: Space) => void;
   onDelete: (id: string, spaceType: number) => void;
+  onLeave: (id: string, spaceType: number) => void;
 };
 
 export default function SpaceList(props: SpaceListProps) {
-  const { items, title, showArchived, onToggleArchive, onEdit, onDelete } = props;
+  const { items, title, showArchived, onToggleArchive, onEdit, onDelete, onLeave } = props;
   const [open, setOpen] = useState(true);
   const [localItems, setLocalItems] = useState<Space[]>(items);
 
@@ -37,6 +38,46 @@ export default function SpaceList(props: SpaceListProps) {
       case 3: return `/question/${id}`;
       default: return `/404`;
     }
+  };
+
+  const renderActionButtons = (s: Space) => {
+    if (s.isOwner === 0) {
+      // 他のユーザーが所有する共有スペース：詳細・退会
+      return (
+        <div style={{ display: "flex", gap: "8px", flexShrink: 0 }}>
+          <button
+            onClick={() => onEdit(s)}
+            className="text-sm text-slate-600 hover:text-blue-600 px-2"
+          >
+            詳細
+          </button>
+          <button
+            onClick={() => onLeave(s.id, s.spaceType)}
+            className="text-sm text-red-600 hover:text-red-800 px-2"
+          >
+            退会
+          </button>
+        </div>
+      );
+    }
+
+    // 自分が所有するスペース：編集・削除
+    return (
+      <div style={{ display: "flex", gap: "8px", flexShrink: 0 }}>
+        <button
+          onClick={() => onEdit(s)}
+          className="text-sm text-slate-600 hover:text-blue-600 px-2"
+        >
+          編集
+        </button>
+        <button
+          onClick={() => onDelete(s.id, s.spaceType)}
+          className="text-sm text-red-600 hover:text-red-800 px-2"
+        >
+          削除
+        </button>
+      </div>
+    );
   };
 
   return (
@@ -153,17 +194,9 @@ export default function SpaceList(props: SpaceListProps) {
                     </div>
                   )}
                 </div>
-                {/* 右側のボタンエリア：ここも縮まないようにする */}
-                <div style={{ display: "flex", gap: "8px", flexShrink: 0 }}>
-                  <button onClick={() => onEdit(s)} className="text-sm text-slate-600 hover:text-blue-600 px-2">
-                    編集
-                  </button>
-                  {s.isOwner !== 0 && (
-                    <button onClick={() => onDelete(s.id, s.spaceType)} className="text-sm text-red-600 hover:text-red-800 px-2">
-                      削除
-                    </button>
-                  )}
-                </div>
+
+                {/* 右側のボタンエリア：オーナーは「編集・削除」、参加者は「詳細・退会」 */}
+                {renderActionButtons(s)}
               </li>
             ))
           ) : (
@@ -173,5 +206,4 @@ export default function SpaceList(props: SpaceListProps) {
       )}
     </div>
   );
-
 }
