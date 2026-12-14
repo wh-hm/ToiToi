@@ -17,6 +17,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"),
   title: "ToiToi",
   description: "学習タスク管理やメモをこれ一つで一元管理。ひとりで頑張る毎日にちょっとした楽しさと達成感を届ける学習サポートアプリです。",
   manifest: "/manifest.json",
