@@ -26,6 +26,7 @@ export async function POST() {
         
     } catch (error) {
         console.error("ログインAPIエラー:", error);
+        console.log("ログインAPIエラー:", error);
         return NextResponse.json({ message: MESSAGES.E4003}, { status: 500 });
     }
 }
